@@ -738,6 +738,11 @@ def create_app(
         svc.env(eid, c.org, c.mode)
         return pdf_response(svc.file_bytes(eid, True), f"{eid}-signed.pdf")
 
+    @app.get("/v1/envelopes/{eid}/progress", tags=["envelopes"])
+    def progress_document(eid: str, c: Ctx = Depends(ctx)):
+        """The document as signed so far (the signed copy once completed)."""
+        return pdf_response(svc.progress_pdf(eid, c.org, c.mode), f"{eid}-progress.pdf")
+
     @app.get("/v1/envelopes/{eid}/form_data", tags=["envelopes"])
     def envelope_form_data(eid: str, c: Ctx = Depends(ctx)):
         """What signers typed or ticked, by field label."""

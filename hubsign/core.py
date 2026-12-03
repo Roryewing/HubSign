@@ -747,6 +747,15 @@ class Service:
         piece = pdfs.excerpt(whole, part["start"], part["pages"])
         return self.sealer.seal(piece, reason=f"Document {doc_id} of completed envelope {eid}"), part["name"]
 
+    def progress_pdf(self, eid: str, org: str, mode: str) -> bytes:
+        """The document as signed so far: the sealed copy once completed, else the original with what has been filled
+        in stamped on (no certificate, not sealed - it is a look, not the record)."""
+        e = self.env(eid, org, mode)
+        if e["status"] == "completed":
+            return self.file_bytes(eid, True)
+        fields = self.db.q("SELECT * FROM fields WHERE envelope_id=?", (eid,))
+        return pdfs.finalize(self.file_bytes(eid, False), fields, None, e["mode"] == "test", eid, e["subject"])
+
     def file_bytes(self, eid: str, signed: bool) -> bytes:
         data = self.storage.get(f"{eid}.signed.pdf" if signed else f"{eid}.pdf")
         if data is None:
