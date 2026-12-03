@@ -419,4 +419,7 @@ def test_progress_shows_what_the_first_signer_filled_in(env):
     assert env.client.get(url).status_code == 401
     done = sign_all(env, e)
     assert done["status"] == "completed"
-    assert env.client.get(url, headers=env.h).content == env.client.get(f"/v1/envelopes/{e['id']}/signed", headers=env.h).content
+    assert (
+        env.client.get(url, headers=env.h).content
+        == env.client.get(f"/v1/envelopes/{e['id']}/signed", headers=env.h).content
+    )
