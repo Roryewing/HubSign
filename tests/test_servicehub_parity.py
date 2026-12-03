@@ -397,3 +397,26 @@ def test_signing_email_carries_the_pdf_until_someone_signs(make_env, monkeypatch
     calls.clear()
     env.envelope()
     assert "attachments" not in calls[0] and "&mdash; OR" not in calls[0]["html"]
+
+
+def test_progress_shows_what_the_first_signer_filled_in(env):
+    fields = [
+        {"recipient": 0, "type": "signature", "page": 1, "x": 0.1, "y": 0.8},
+        {"recipient": 0, "type": "text", "page": 1, "x": 0.1, "y": 0.6, "label": "spec"},
+        {"recipient": 1, "type": "signature", "page": 2, "x": 0.1, "y": 0.8},
+    ]
+    e = env.envelope(fields=fields).json()
+    url = f"/v1/envelopes/{e['id']}/progress"
+    pages = len(PdfReader(io.BytesIO(env.client.get(url, headers=env.h).content)).pages)  # nobody signed: the original
+    tok = token(next(r["signing_url"] for r in e["recipients"] if r.get("signing_url")))
+    _, vals = fill_for(env, tok)
+    assert env.client.post(f"/sign-api/{tok}/complete", json={"consent": True, "values": vals}).status_code == 200
+    assert env.client.get(f"/v1/envelopes/{e['id']}", headers=env.h).json()["status"] != "completed"
+    r = env.client.get(url, headers=env.h)
+    assert r.status_code == 200
+    got = PdfReader(io.BytesIO(r.content))
+    assert len(got.pages) == pages and "typed" in got.pages[0].extract_text()  # no certificate yet, Ann's text is on
+    assert env.client.get(url).status_code == 401
+    done = sign_all(env, e)
+    assert done["status"] == "completed"
+    assert env.client.get(url, headers=env.h).content == env.client.get(f"/v1/envelopes/{e['id']}/signed", headers=env.h).content

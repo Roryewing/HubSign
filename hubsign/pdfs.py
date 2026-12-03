@@ -227,8 +227,9 @@ def certificate(
 
 
 def finalize(
-    original: bytes, fields: list[dict], cert: bytes, sandbox: bool, eid: str = "", subject: str = ""
+    original: bytes, fields: list[dict], cert: bytes | None, sandbox: bool, eid: str = "", subject: str = ""
 ) -> bytes:
+    """The original with every filled field stamped on, then the certificate pages (none for a copy still in progress)."""
     # ponytail: page /Rotate is ignored; rotated source pages would misplace stamps
     r = PdfReader(io.BytesIO(original))
     out = PdfWriter()
@@ -238,7 +239,7 @@ def finalize(
         added = out.add_page(page)
         if here or sandbox:
             added.merge_page(PdfReader(io.BytesIO(_overlay(w, h, here, sandbox))).pages[0])
-    for page in PdfReader(io.BytesIO(cert)).pages:
+    for page in PdfReader(io.BytesIO(cert)).pages if cert else ():
         out.add_page(page)
     out.add_metadata({"/Title": subject[:200], "/Producer": "HubSign", "/HubSignEnvelope": eid})
     buf = io.BytesIO()
