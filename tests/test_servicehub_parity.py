@@ -350,12 +350,13 @@ def test_mail_through_a_relay(make_env, monkeypatch):
 
     monkeypatch.setattr("hubsign.mail.httpx.post", lambda url, **kw: calls.append((url, kw)) or R())
     env = make_env(mail_relay_url="https://relay.example/hubsign-mail", mail_relay_secret="s3cret")
-    env.envelope(reply_to={"name": "Dan", "email": "dan@hjv.example"}, sender_name="HJV Equipment", send=True)
+    env.envelope(reply_to={"name": "Dan", "email": "dan@hjv.example", "copy_to": "rep@hjv.example"}, sender_name="HJV Equipment", send=True)  # fmt: skip
     url, kw = calls[0]
     assert url == "https://relay.example/hubsign-mail" and kw["headers"] == {"X-Relay-Secret": "s3cret"}
     j = kw["json"]
     assert j["to"] == "ann@example.com" and j["subject"].startswith("Please sign") and "/sign/" in j["html"]
-    assert j["reply_to"] == {"name": "Dan", "email": "dan@hjv.example"} and j["from_name"] == "HJV Equipment"
+    assert j["reply_to"] == {"name": "Dan", "email": "dan@hjv.example", "copy_to": "rep@hjv.example"}
+    assert j["from_name"] == "HJV Equipment"
     assert "sendgrid" not in url
 
 
@@ -393,6 +394,13 @@ def test_signing_email_carries_the_pdf_until_someone_signs(make_env, monkeypatch
     sign_all(env, e)
     bob = next(c for c in calls if c["to"] == "bob@example.com" and c["subject"].startswith("Please sign"))
     assert "attachments" not in bob and "OR" not in bob["text"]
+    # a later signer is told whose turn it is, not shown the note to the first; both are told who to ask for help
+    assert "signed. It is now your turn to sign." in bob["text"] and "It is now your turn" not in first["text"]
+    assert all(
+        "Any issues or difficulties? Contact Randal at randal@hjv.example." in m[k]
+        for m in (first, bob)
+        for k in ("text", "html")
+    )
 
     calls.clear()
     env.envelope()
