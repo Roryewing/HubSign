@@ -333,9 +333,13 @@ class Service:
 
     def _advance(self, eid: str) -> None:
         e = self.env(eid)
-        pending = [r for r in self.recipients(eid) if r["role"] == "signer" and r["status"] != "signed"]
+        recs = self.recipients(eid)
+        pending = [r for r in recs if r["role"] == "signer" and r["status"] != "signed"]
         if not pending:
             return self._finalize(eid)
+        # A later signer is not shown the sender's note to the first one ("Hi Brent, ..."): they are told whose turn it is
+        signed = " and ".join(r["name"] or r["email"] for r in recs if r["signed_at"])
+        note = f"{signed} signed. It is now your turn to sign." if signed else e["message"]
         lowest = min(r["routing_order"] for r in pending)
         for r in pending:
             if r["status"] == "created" and (not e["sequential"] or r["routing_order"] == lowest):
@@ -348,7 +352,7 @@ class Service:
                     r,
                     e,
                     f"Please sign: {e['subject']}",
-                    e["message"],
+                    note,
                     "Review and sign",
                     f"Please review and sign: {e['subject']}",
                     paper=True,
@@ -793,14 +797,22 @@ class Service:
         link = f"{self.s.base_url.rstrip('/')}/sign/{r['token']}"
         sender = e.get("sender_name") or self.org_name(e["org_id"]) or "Someone"
         reply = json.loads(e["reply_to"]) if e.get("reply_to") else None
+        # who to ask when signing goes wrong: the envelope's reply-to
+        contact = (
+            f"Any issues or difficulties? Contact {reply.get('name') or reply['email']} at {reply['email']}."
+            if reply and reply.get("email")
+            else ""
+        )
         text = (
             f"Hi {r['name']},\n\n{sender} sent you a document.\n\n{body}\n\n{link}\n\n"
             + (f"OR\n\n{alt}\n\n" if alt else "")
+            + (f"{contact}\n\n" if contact else "")
             + "The link is personal to you.\n-- HubSign"
         )
         html = mail.signing_html(
-            sender=sender, name=r["name"], headline=headline, message=body, link=link, button=button, alt=alt
-        )
+            sender=sender, name=r["name"], headline=headline, message=body, link=link, button=button, alt=alt,
+            contact=contact,
+        )  # fmt: skip
         mail.send(
             self.s,
             r["email"],

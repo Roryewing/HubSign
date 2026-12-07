@@ -88,6 +88,11 @@ class RecipientIn(BaseModel):
 class ReplyTo(BaseModel):
     name: str = Field(default="", max_length=100)
     email: str = Field(pattern=EMAIL, max_length=200)
+    copy_to: str = Field(
+        default="",
+        max_length=200,
+        description="Handed to the mail relay with reply_to, which may copy the signing email there (e.g. the sender)",
+    )
 
 
 class AnchorIn(BaseModel):
@@ -660,7 +665,7 @@ def create_app(
         eid = svc.create(
             c.org, c.user["id"], c.mode, subject=b.subject, message=b.message, documents=docs,
             recipients=[r.model_dump() for r in b.recipients], fields=sized(b.fields), sequential=b.sequential, metadata=b.metadata,
-            allow_reassign=b.allow_reassign, reply_to=b.reply_to.model_dump() if b.reply_to else None, sender_name=b.sender_name,
+            allow_reassign=b.allow_reassign, reply_to={k: v for k, v in b.reply_to.model_dump().items() if v} if b.reply_to else None, sender_name=b.sender_name,
             attach_pdf=b.attach_pdf,
         )  # fmt: skip
         if b.send:

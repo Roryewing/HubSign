@@ -109,7 +109,9 @@ def send(s: Settings, to: str, subject: str, text: str, *, html: str | None = No
         _deliver(*args)
 
 
-def signing_html(*, sender: str, name: str, headline: str, message: str, link: str, button: str, alt: str = "") -> str:
+def signing_html(
+    *, sender: str, name: str, headline: str, message: str, link: str, button: str, alt: str = "", contact: str = ""
+) -> str:
     e = _html.escape
     msg = (
         f'<p style="margin:16px 0;padding:12px 14px;background:#f3f1fb;border-radius:8px;white-space:pre-wrap">{e(message)}</p>'
@@ -131,5 +133,6 @@ def signing_html(*, sender: str, name: str, headline: str, message: str, link: s
             if alt
             else ""
         )
+        + (f'<p style="font-size:13px">{e(contact)}</p>' if contact else "")
         + '<p style="font-size:12px;color:#645f7d">Do not forward this email: the link is personal to you.</p></div></div>'
     )
