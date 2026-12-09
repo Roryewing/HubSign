@@ -8,9 +8,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#f5f4fa;--surface:#fff;--ink:#150f33;--muted:#645f7d;--line:#e3e1ee;--hdr:#fff;--primary:#4b2bd6;--primary-h:#3c1fb8;--primary-ink:#fff;--primary-soft:#efecff;--sign:#ffd23f;--sign-ink:#2a2000;--ok:#127a4a;--ok-bg:#e1f5ea;--bad:#b3261e;--bad-bg:#fce8e6;--warn:#8a5a00;--warn-bg:#fff2d1;--mute-bg:#eeedf6;--code:#120e2a;--code-ink:#e2dcff;--shadow:0 1px 2px rgba(21,15,51,.06),0 6px 18px rgba(21,15,51,.06)}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0e0b1f;--surface:#171331;--ink:#ece9fb;--muted:#a09bbd;--line:#2b2650;--hdr:#120f28;--primary:#8d78ff;--primary-h:#a595ff;--primary-ink:#0e0b1f;--primary-soft:#241e4d;--ok:#5fd69b;--ok-bg:#12332a;--bad:#ff8f87;--bad-bg:#3b1c20;--warn:#ffd27a;--warn-bg:#3a3012;--mute-bg:#1f1a40;--shadow:none;color-scheme:dark}}
-:root[data-theme=dark]{--bg:#0e0b1f;--surface:#171331;--ink:#ece9fb;--muted:#a09bbd;--line:#2b2650;--hdr:#120f28;--primary:#8d78ff;--primary-h:#a595ff;--primary-ink:#0e0b1f;--primary-soft:#241e4d;--ok:#5fd69b;--ok-bg:#12332a;--bad:#ff8f87;--bad-bg:#3b1c20;--warn:#ffd27a;--warn-bg:#3a3012;--mute-bg:#1f1a40;--shadow:none;color-scheme:dark}
+:root{--bg:#f4f6f9;--surface:#fff;--ink:#121d3b;--muted:#5b6478;--line:#e5e7eb;--hdr:#fff;--primary:#185fa5;--primary-h:#124a82;--primary-ink:#fff;--primary-soft:#e8f0f8;--sign:#e8cb7a;--sign-ink:#2a2000;--ok:#127a4a;--ok-bg:#e1f5ea;--bad:#b3261e;--bad-bg:#fce8e6;--warn:#8a5a00;--warn-bg:#fff2d1;--mute-bg:#eef1f5;--code:#0c1428;--code-ink:#dbe4f2;--shadow:0 1px 2px rgba(18,29,59,.06),0 6px 18px rgba(18,29,59,.06)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0c1428;--surface:#121d3b;--ink:#e8ecf4;--muted:#9aa5bb;--line:#26355f;--hdr:#0c1428;--primary:#5b9fdc;--primary-h:#7fb5e6;--primary-ink:#0c1428;--primary-soft:#1e2c55;--ok:#5fd69b;--ok-bg:#12332a;--bad:#ff8f87;--bad-bg:#3b1c20;--warn:#ffd27a;--warn-bg:#3a3012;--mute-bg:#1e2c55;--shadow:none;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0c1428;--surface:#121d3b;--ink:#e8ecf4;--muted:#9aa5bb;--line:#26355f;--hdr:#0c1428;--primary:#5b9fdc;--primary-h:#7fb5e6;--primary-ink:#0c1428;--primary-soft:#1e2c55;--ok:#5fd69b;--ok-bg:#12332a;--bad:#ff8f87;--bad-bg:#3b1c20;--warn:#ffd27a;--warn-bg:#3a3012;--mute-bg:#1e2c55;--shadow:none;color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
 a{color:var(--primary);text-decoration:none}a:hover{text-decoration:underline}
@@ -23,7 +23,7 @@ header.top a.nl:hover{color:var(--ink)}header.top a.nl.on{color:var(--ink);borde
 .sp{flex:1}
 .seg{display:inline-flex;background:var(--mute-bg);border-radius:9px;padding:3px;margin-right:10px}
 .seg button{background:none;border:0;color:var(--muted);padding:5px 11px;border-radius:7px;font:inherit;font-weight:600;font-size:12.5px;cursor:pointer}.seg button.on{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
-.menuwrap{position:relative}.menu{position:absolute;right:0;top:calc(100% + 8px);background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(21,15,51,.18);min-width:230px;padding:6px;z-index:40}
+.menuwrap{position:relative}.menu{position:absolute;right:0;top:calc(100% + 8px);background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(18,29,59,.18);min-width:230px;padding:6px;z-index:40}
 .menu a,.menu button{display:flex;gap:10px;align-items:center;width:100%;padding:9px 12px;border-radius:8px;color:var(--ink);background:none;border:0;font:inherit;text-align:left;cursor:pointer;text-decoration:none}.menu a:hover,.menu button:hover{background:var(--mute-bg);text-decoration:none}.menu .who{padding:8px 12px;color:var(--muted);font-size:12.5px;border-bottom:1px solid var(--line);margin-bottom:4px}
 .avatar{width:34px;height:34px;border-radius:50%;background:var(--primary);color:var(--primary-ink);display:grid;place-items:center;font-weight:700;font-size:13px;border:0;cursor:pointer}
 .banner{background:var(--warn-bg);color:var(--warn);text-align:center;padding:6px 16px;font-size:12.5px;font-weight:500}
@@ -85,7 +85,7 @@ pre{background:var(--code);color:var(--code-ink);padding:14px;border-radius:10px
 .ptool{display:flex;gap:10px;align-items:center;width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink);font:inherit;font-weight:500;cursor:grab;margin-bottom:6px;text-align:left}.ptool:hover{border-color:var(--primary)}.ptool.on{border-color:var(--primary);background:var(--primary-soft);color:var(--primary)}.ptool span{width:20px;text-align:center;font-weight:700;color:var(--muted)}
 .fb{position:absolute;border:2px solid;border-radius:4px;font-size:10.5px;font-weight:700;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer;color:#111}.fb:hover::after{content:"×";position:absolute;top:-1px;right:3px;font-size:14px}
 .dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
-.modalbg{position:fixed;inset:0;background:rgba(10,6,30,.55);display:grid;place-items:center;z-index:60;padding:16px}.modalbg .box{background:var(--surface);border-radius:16px;padding:24px;width:100%;max-width:560px;max-height:92vh;overflow:auto}
+.modalbg{position:fixed;inset:0;background:rgba(12,20,40,.55);display:grid;place-items:center;z-index:60;padding:16px}.modalbg .box{background:var(--surface);border-radius:16px;padding:24px;width:100%;max-width:560px;max-height:92vh;overflow:auto}
 .auth{max-width:420px;margin:9vh auto;padding:0 16px}.auth .logo{font-size:26px;margin-bottom:6px}
 @media(max-width:700px){.tl time{width:96px}header.top a.nl{padding:19px 8px 17px}.logo{margin-right:8px}.logo span{display:none}}
 </style>
@@ -102,7 +102,7 @@ const lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch{}};
 const state={me:null,mode:lsGet("hs_mode","test"),org:lsGet("hs_org",""),composer:null};
 const AUTHM={none:"Link only",access_code:"Access code",sms:"SMS code",email:"Email code"};
 const can=l=>({viewer:1,sender:2,admin:3,owner:4}[state.me?.role]||0)>=({viewer:1,sender:2,admin:3,owner:4}[l]);
-const COLORS=["#ffd966","#9fd8ff","#b7f0b1","#ffb3c7","#d4b8ff","#ffc999"];
+const COLORS=["#e8cb7a","#9fd8ff","#b7f0b1","#ffb3c7","#b9c6dc","#ffc999"];
 const SIZE={signature:[.25,.06],initials:[.08,.05],date:[.15,.03],name:[.22,.03],email:[.28,.03],text:[.25,.03],checkbox:[.025,.02]};
 const TYPES={signature:"Signature",initials:"Initial",date:"Date Signed",name:"Name",email:"Email",text:"Text",checkbox:"Checkbox"};
 const GLYPH={signature:"✍",initials:"AB",date:"▦",name:"A",email:"@",text:"T",checkbox:"☑"};
@@ -133,7 +133,7 @@ const flash=(msg,bad)=>{const el=$("#flash");if(el){el.innerHTML=msg?`<div class
 function shell(active,inner){
   const nav=[["home","Home"],["agreements","Agreements"],["templates","Templates"],["developer","Developer"]];
   const ini=(state.me.name||state.me.email).split(/[\s@.]+/).filter(Boolean).slice(0,2).map(x=>x[0].toUpperCase()).join("");
-  return `<header class="top"><a class="logo" href="#home">${MARK("#4b2bd6","#ffd23f")}<span>HubSign</span></a>
+  return `<header class="top"><a class="logo" href="#home">${MARK("#185fa5","#e8cb7a")}<span>HubSign</span></a>
   ${nav.map(([k,l])=>`<a class="nl ${active===k?"on":""}" href="#${k}">${l}</a>`).join("")}<span class="sp"></span>
   <span class="seg" title="Sandbox documents are watermarked and not legally binding"><button data-mode="test" class="${state.mode==="test"?"on":""}">Sandbox</button><button data-mode="live" class="${state.mode==="live"?"on":""}">Live</button></span>
   ${can("sender")?`<span class="menuwrap"><button class="btn primary" id="startbtn">Start ▾</button><div class="menu" id="startmenu" hidden><a href="#new">${ICON.send.replace('width="26" height="26"','width="18" height="18"')} Send an Envelope</a><a href="#templates">${ICON.tpl.replace('width="26" height="26"','width="18" height="18"')} Use a Template</a><a href="#new/template">${ICON.tpl.replace('width="26" height="26"','width="18" height="18"')} Create a Template</a></div></span>`:""}
@@ -152,7 +152,7 @@ function bindShell(){
 
 /* ---------- auth ---------- */
 function authView(signup,invite){
-  $("#app").innerHTML=`<div class="auth"><a class="logo" style="margin:0 0 6px">${MARK("#4b2bd6","#ffd23f")}HubSign</a>
+  $("#app").innerHTML=`<div class="auth"><a class="logo" style="margin:0 0 6px">${MARK("#185fa5","#e8cb7a")}HubSign</a>
   <p class="sub">${invite?"You were invited to a team. Create your account with the email the invitation was sent to.":signup?"Create your account to start sending agreements":"Log in to send and sign agreements"}</p><div class="card" style="margin-top:18px"><form id="af" class="row" style="flex-direction:column;align-items:stretch;gap:14px">
   ${signup?`<label class="f">Full name<input name="name" autocomplete="name"></label>`:""}${invite?`<input type="hidden" name="invite_token" value="${esc(invite)}">`:""}
   <label class="f">Email<input name="email" type="email" required autocomplete="username"></label>

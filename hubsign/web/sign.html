@@ -9,21 +9,21 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&family=Dancing+Script:wght@600&family=Great+Vibes&family=Inter:wght@400;500;600;700&family=Satisfy&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#e9e8f1;--surface:#fff;--ink:#150f33;--muted:#645f7d;--line:#dcdaea;--hdr:#1b1633;--primary:#4b2bd6;--primary-ink:#fff;--sign:#ffd23f;--sign-ink:#2a2000;--sign-bg:rgba(255,210,63,.55);--ok:#127a4a;--ok-bg:#e1f5ea;--bad:#b3261e;--bad-bg:#fce8e6;--warn-bg:#fff2d1;--warn:#8a5a00;--mute-bg:#eeedf6}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0e0b1f;--surface:#171331;--ink:#ece9fb;--muted:#a09bbd;--line:#2b2650;--hdr:#0a0818;--primary:#8d78ff;--primary-ink:#0e0b1f;--ok:#5fd69b;--ok-bg:#12332a;--bad:#ff8f87;--bad-bg:#3b1c20;--warn-bg:#3a3012;--warn:#ffd27a;--mute-bg:#1f1a40;color-scheme:dark}}
-:root[data-theme=dark]{--bg:#0e0b1f;--surface:#171331;--ink:#ece9fb;--muted:#a09bbd;--line:#2b2650;--hdr:#0a0818;--primary:#8d78ff;--primary-ink:#0e0b1f;--ok:#5fd69b;--ok-bg:#12332a;--bad:#ff8f87;--bad-bg:#3b1c20;--warn-bg:#3a3012;--warn:#ffd27a;--mute-bg:#1f1a40;color-scheme:dark}
+:root{--bg:#e9edf3;--surface:#fff;--ink:#121d3b;--muted:#5b6478;--line:#d9dee7;--hdr:#121d3b;--primary:#185fa5;--primary-ink:#fff;--sign:#e8cb7a;--sign-ink:#2a2000;--sign-bg:rgba(232,203,122,.55);--ok:#127a4a;--ok-bg:#e1f5ea;--bad:#b3261e;--bad-bg:#fce8e6;--warn-bg:#fff2d1;--warn:#8a5a00;--mute-bg:#eef1f5}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0c1428;--surface:#121d3b;--ink:#e8ecf4;--muted:#9aa5bb;--line:#26355f;--hdr:#080e1d;--primary:#5b9fdc;--primary-ink:#0c1428;--ok:#5fd69b;--ok-bg:#12332a;--bad:#ff8f87;--bad-bg:#3b1c20;--warn-bg:#3a3012;--warn:#ffd27a;--mute-bg:#1e2c55;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0c1428;--surface:#121d3b;--ink:#e8ecf4;--muted:#9aa5bb;--line:#26355f;--hdr:#080e1d;--primary:#5b9fdc;--primary-ink:#0c1428;--ok:#5fd69b;--ok-bg:#12332a;--bad:#ff8f87;--bad-bg:#3b1c20;--warn-bg:#3a3012;--warn:#ffd27a;--mute-bg:#1e2c55;color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif}
 header{background:var(--hdr);color:#fff;display:flex;align-items:center;gap:14px;padding:0 max(16px,env(safe-area-inset-left));height:58px;position:sticky;top:0;z-index:30}
 .logo{display:flex;gap:9px;align-items:center;font-weight:700;font-size:18px;letter-spacing:-.02em;white-space:nowrap}
-header .msg{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#cfc9ee;font-size:13.5px}
+header .msg{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#c7d0e0;font-size:13.5px}
 .fin{background:var(--sign);color:var(--sign-ink);border:0;border-radius:6px;padding:9px 22px;font:inherit;font-weight:700;letter-spacing:.04em;cursor:pointer}.fin[disabled]{opacity:.4;cursor:not-allowed}
 .oa{background:none;border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:6px;padding:8px 14px;font:inherit;font-weight:600;cursor:pointer}
 .menuwrap{position:relative}.menu{position:absolute;right:0;top:calc(100% + 8px);background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.3);min-width:220px;padding:6px;z-index:40}
 .menu button{display:block;width:100%;text-align:left;padding:9px 12px;border-radius:7px;background:none;border:0;color:inherit;font:inherit;cursor:pointer}.menu button:hover{background:var(--mute-bg)}
 .ribbon{background:var(--warn-bg);color:var(--warn);text-align:center;padding:5px 16px;font-size:12.5px;font-weight:500}
 .wrap{max-width:900px;margin:0 auto;padding:22px max(16px,env(safe-area-inset-left)) 60px}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:26px;box-shadow:0 8px 30px rgba(21,15,51,.1)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:26px;box-shadow:0 8px 30px rgba(18,29,59,.1)}
 h1{font-size:22px;margin:0 0 6px;font-weight:600;letter-spacing:-.01em}p{margin:6px 0}.muted{color:var(--muted)}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:10px 22px;border-radius:6px;font:inherit;font-weight:700;letter-spacing:.03em;cursor:pointer;text-decoration:none}
 .btn.y{background:var(--sign);border-color:var(--sign);color:var(--sign-ink)}.btn[disabled]{opacity:.45;cursor:not-allowed}.btn.link{border:0;background:none;color:var(--muted);text-decoration:underline;padding:6px;font-weight:500;letter-spacing:0}
@@ -31,12 +31,12 @@ input[type=text],textarea{font:inherit;color:var(--ink);background:var(--surface
 .pdfwrap{display:flex;flex-direction:column;align-items:center;gap:14px}
 .pg{position:relative;background:#fff;box-shadow:0 2px 12px rgba(0,0,0,.25);flex:none;max-width:100%}.pg canvas{display:block}
 .fld{position:absolute;border-radius:3px;display:flex;align-items:center;justify-content:flex-start;gap:5px;padding:0 6px;font-size:12px;font-weight:700;cursor:pointer;overflow:hidden;color:var(--sign-ink);user-select:none}
-.fld.todo{background:var(--sign-bg);border:2px solid #e0a800}.fld.done{background:rgba(255,210,63,.12);border:1.5px solid rgba(224,168,0,.5);padding:0}.fld.opt{background:rgba(255,210,63,.22);border:1.5px dashed #e0a800}
-.fld.fixed{background:rgba(75,43,214,.06);border:1px solid rgba(75,43,214,.25);color:#1b1633;cursor:default;font-weight:500;font-size:12px}
+.fld.todo{background:var(--sign-bg);border:2px solid #c9a84c}.fld.done{background:rgba(232,203,122,.12);border:1.5px solid rgba(201,168,76,.5);padding:0}.fld.opt{background:rgba(232,203,122,.22);border:1.5px dashed #c9a84c}
+.fld.fixed{background:rgba(24,95,165,.06);border:1px solid rgba(24,95,165,.25);color:#121d3b;cursor:default;font-weight:500;font-size:12px}
 .fld img{width:100%;height:100%;object-fit:contain}.fld input[type=text]{border:0;background:transparent;height:100%;padding:0 2px;font-size:12px;color:#111;border-radius:0}.fld input[type=checkbox]{width:70%;height:70%;margin:0 auto}
 .fld .req{margin-left:auto;font-size:9.5px;font-weight:600;opacity:.75}
 .flag{position:absolute;background:var(--sign);color:var(--sign-ink);font-weight:700;font-size:12px;padding:4px 14px 4px 10px;clip-path:polygon(0 0,calc(100% - 9px) 0,100% 50%,calc(100% - 9px) 100%,0 100%);cursor:pointer;z-index:5;white-space:nowrap;filter:drop-shadow(0 1px 2px rgba(0,0,0,.3))}
-.modalbg{position:fixed;inset:0;background:rgba(10,6,30,.6);display:grid;place-items:center;z-index:60;padding:16px}.modalbg .box{background:var(--surface);border-radius:12px;padding:24px;width:100%;max-width:620px;max-height:94vh;overflow:auto}
+.modalbg{position:fixed;inset:0;background:rgba(12,20,40,.6);display:grid;place-items:center;z-index:60;padding:16px}.modalbg .box{background:var(--surface);border-radius:12px;padding:24px;width:100%;max-width:620px;max-height:94vh;overflow:auto}
 label.f{display:flex;flex-direction:column;gap:5px;font-weight:600;font-size:12.5px;color:var(--muted)}
 .styles{display:grid;gap:8px;margin:10px 0}.sty{display:grid;grid-template-columns:24px 1fr 90px;gap:10px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer}.sty.on{border-color:var(--primary);background:var(--mute-bg)}.sty .sg{font-size:32px;line-height:1.1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.sty .in{font-size:26px;text-align:center}.sty .by{font:600 10px Inter,sans-serif;color:var(--muted);display:block;letter-spacing:.04em}
 .tabs{display:flex;gap:4px;margin:14px 0 8px;border-bottom:1px solid var(--line)}.tabs button{border:0;background:none;color:var(--muted);padding:8px 16px;font:inherit;font-weight:600;cursor:pointer;border-bottom:2px solid transparent}.tabs button.on{color:var(--ink);border-color:var(--primary)}
@@ -49,7 +49,7 @@ details{margin:6px 0 14px;color:var(--muted);font-size:13px}details p{margin:8px
 </style>
 </head>
 <body>
-<header><span class="logo"><svg width="26" height="26" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#ffd23f"/><path d="M8 21c4-9 6-9 6-3s3 3 10-5" stroke="#1b1633" stroke-width="2.6" fill="none" stroke-linecap="round"/></svg>HubSign</span><span class="msg" id="msg"></span><span id="hright"></span></header>
+<header><span class="logo"><img src="https://ffnkehahrcnjffomcrdz.supabase.co/storage/v1/object/public/marketing-email/hjv_logo.png" alt="HJV Engineering" height="26" style="height:26px;width:auto;display:block" onerror="this.replaceWith('HubSign')"></span><span class="msg" id="msg"></span><span id="hright"></span></header>
 <div id="ribbon"></div>
 <div class="wrap" id="root"><div class="state muted">Loading…</div></div>
 <div id="overlay"></div>
@@ -112,7 +112,7 @@ function verifyView(){
 
 /* ---------- signing ---------- */
 async function sign(){
-  $("#hright").innerHTML=`<span style="display:flex;gap:10px;align-items:center"><span id="left" class="muted" style="color:#cfc9ee;font-size:13px"></span><span class="menuwrap"><button class="oa" id="oa">Other actions ▾</button><div class="menu" id="oam" hidden><button id="mchg">Change signature style</button><button id="mdl">Download original PDF</button>${S.info.allow_reassign?`<button id="mre">Assign to someone else</button>`:""}<button id="mdec">Decline to sign</button></div></span><button class="fin" id="fin" disabled>FINISH</button></span>`;
+  $("#hright").innerHTML=`<span style="display:flex;gap:10px;align-items:center"><span id="left" class="muted" style="color:#c7d0e0;font-size:13px"></span><span class="menuwrap"><button class="oa" id="oa">Other actions ▾</button><div class="menu" id="oam" hidden><button id="mchg">Change signature style</button><button id="mdl">Download original PDF</button>${S.info.allow_reassign?`<button id="mre">Assign to someone else</button>`:""}<button id="mdec">Decline to sign</button></div></span><button class="fin" id="fin" disabled>FINISH</button></span>`;
   $("#msg").textContent="Please review and act on these documents";
   $("#root").innerHTML=`<div class="pdfwrap" id="pdf"><div class="muted">Loading document…</div></div>`;
   $("#oa").onclick=e=>{e.stopPropagation();$("#oam").hidden=!$("#oam").hidden};document.onclick=()=>{const m=$("#oam");if(m)m.hidden=true};
