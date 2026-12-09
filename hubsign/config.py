@@ -47,6 +47,10 @@ class Settings(BaseSettings):
     bulk_max_rows: int = 500
     mail_relay_url: str = ""  # send every email through another service (e.g. ServiceHub, which holds the SendGrid key)
     mail_relay_secret: str = ""
+    # the logo in the signing email's header (white on navy); empty = the word HubSign
+    email_logo_url: str = (
+        "https://ffnkehahrcnjffomcrdz.supabase.co/storage/v1/object/public/marketing-email/hjv_logo.png"
+    )
     sendgrid_api_key: str = ""  # email through SendGrid's API; takes precedence over SMTP
     mail_from: str = ""  # a sender address verified with your email provider; falls back to smtp_from
     mail_from_name: str = "HubSign"

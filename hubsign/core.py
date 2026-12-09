@@ -811,7 +811,7 @@ class Service:
         )
         html = mail.signing_html(
             sender=sender, name=r["name"], headline=headline, message=body, link=link, button=button, alt=alt,
-            contact=contact,
+            contact=contact, logo=self.s.email_logo_url,
         )  # fmt: skip
         mail.send(
             self.s,
