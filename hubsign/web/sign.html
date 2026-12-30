@@ -181,7 +181,7 @@ function typedPng(text,font,W,H){
 function adoptModal(done){
   const nm=S.info.recipient.name,ini=nm.split(/\s+/).map(w=>w[0]||"").join("").toUpperCase().slice(0,4);
   let style=S.adopted?.style||FONTS[0][0],tab="style",drawn={sig:false,ini:false};
-  $("#overlay").innerHTML=`<div class="modalbg"><div class="box"><h1>Adopt Your Signature</h1><p class="muted">Confirm your name, initials, and signature.</p>
+  $("#overlay").innerHTML=`<div class="modalbg"><div class="box"><h1>Adopt Your Signature</h1><p class="muted">Confirm your name, initials, and signature. They fill in everywhere this document needs them; you can review every page before you finish.</p>
   <div style="display:grid;grid-template-columns:2fr 1fr;gap:12px;margin-top:10px"><label class="f">Full name *<input type="text" id="an" maxlength="60" value="${esc(S.adopted?.name||nm)}"></label><label class="f">Initials *<input type="text" id="ai" maxlength="4" value="${esc(S.adopted?.inits||ini)}"></label></div>
   <div class="tabs"><button data-t="style" class="on">Select style</button><button data-t="draw">Draw</button></div><div id="pane"></div>
   <p class="muted" style="font-size:12.5px;margin-top:12px">By selecting Adopt and Sign, I agree that the signature and initials will be the electronic representation of my signature and initials for all purposes when I use them on documents, including legally binding contracts.</p>
@@ -206,7 +206,8 @@ function adoptModal(done){
     else{if(!name||!inits)return;try{await document.fonts?.load(`40px "${style}"`)}catch{}sig=typedPng(name,style,600,200);ini=typedPng(inits,style,240,200)}
     if(!sig||!ini)return;
     S.adopted={signature:sig,initials:ini,style,name,inits};
-    S.info.fields.forEach(f=>{if((f.type==="signature"||f.type==="initials")&&S.vals[f.id])S.vals[f.id]=S.adopted[f.type]});
+    // sign once: every required signature and initials spot is filled, not only the one clicked (an optional one needs its own click)
+    S.info.fields.forEach(f=>{if((f.type==="signature"||f.type==="initials")&&(f.required||S.vals[f.id]))S.vals[f.id]=S.adopted[f.type]});S.started=true;
     $("#overlay").innerHTML="";done();update();
   };
 }
