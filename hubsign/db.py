@@ -92,11 +92,18 @@ class Database:
             if stmt.strip():
                 self.x(stmt)
         # columns added after a database was first created; "already there" is the usual answer
-        for stmt in ("ALTER TABLE envelopes ADD COLUMN attach_pdf INTEGER NOT NULL DEFAULT 0",):
+        for stmt in (
+            "ALTER TABLE envelopes ADD COLUMN attach_pdf INTEGER NOT NULL DEFAULT 0",
+            "ALTER TABLE envelopes ADD COLUMN archived_at TEXT",
+            "ALTER TABLE events ADD COLUMN prev_hash TEXT",
+            "ALTER TABLE events ADD COLUMN hash TEXT",
+        ):
             try:
                 self.x(stmt)
             except Exception:
                 pass
+        # one successor per event, so an envelope's hash chain cannot fork (older events have none: NULLs do not clash)
+        self.x("CREATE UNIQUE INDEX IF NOT EXISTS ux_events_chain ON events(envelope_id, prev_hash)")
 
     def _run(self, sql: str, args: tuple):
         if self.pg:

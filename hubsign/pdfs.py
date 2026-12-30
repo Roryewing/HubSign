@@ -148,7 +148,7 @@ def _auth(r: dict) -> str:
 
 
 def certificate(
-    env: dict, recipients: list[dict], events: list[dict], org_name: str = "", verify_url: str = ""
+    env: dict, recipients: list[dict], events: list[dict], org_name: str = "", verify_url: str = "", log_head: str = ""
 ) -> bytes:
     st = getSampleStyleSheet()
     small = st["BodyText"].clone("small", fontSize=8, leading=10)
@@ -178,6 +178,7 @@ def certificate(
                 [P("Sent by"), P(org_name)],
                 [P("Document"), P(f"{env['doc_name']} ({env['pages']} pages)")],
                 [P("Original SHA-256"), P(env["doc_sha256"])],
+                [P("Audit log fingerprint"), P(log_head)],
                 [P("Created"), P(env["created_at"])],
                 [P("Completed"), P(env["completed_at"])],
             ],
@@ -215,7 +216,8 @@ def certificate(
         ),
         Spacer(1, 10),
         Paragraph(
-            "The SHA-256 above is of the original document as uploaded. This file carries a cryptographic seal (PAdES): "
+            "The SHA-256 above is of the original document as uploaded. The audit log fingerprint covers every event "
+            "listed before completion: changing one of them later would no longer match it. This file carries a cryptographic seal (PAdES): "
             "any change after sealing breaks it. Check a copy at "
             + escape(verify_url or "/verify")
             + " or open it in Adobe Acrobat.",

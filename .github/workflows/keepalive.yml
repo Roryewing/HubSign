@@ -1,6 +1,8 @@
 # Free hosts put a web service to sleep after ~15 idle minutes; the first request then takes ~30-50 s. This pings the
 # server every 10 minutes during working hours (weekdays, 07:00-18:00 Central) so customers never meet a cold start,
 # while leaving the nights and weekends asleep to stay inside a free plan's monthly hours.
+# It asks /api/ready, which needs the database, so GitHub emails the owner when the database is down (Dec 2026: an
+# exhausted quota went unnoticed for days because /api/ping only shows the web server is up).
 # Set the repository variable HUBSIGN_URL (Settings > Secrets and variables > Actions > Variables) to switch it on.
 name: keepalive
 on:
@@ -12,4 +14,4 @@ jobs:
     if: ${{ vars.HUBSIGN_URL != '' }}
     runs-on: ubuntu-latest
     steps:
-      - run: curl -fsS --retry 3 --retry-delay 20 --max-time 90 "${{ vars.HUBSIGN_URL }}/api/ping"
+      - run: curl -fsS --retry 3 --retry-delay 20 --max-time 90 "${{ vars.HUBSIGN_URL }}/api/ready"

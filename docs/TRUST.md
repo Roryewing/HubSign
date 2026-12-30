@@ -62,6 +62,19 @@ retention), evidenced by the audit trail. They are not signatures made with a ke
 produce eIDAS **advanced** or **qualified** electronic signatures, and HubSign is not a qualified trust service provider.
 Where a law or counterparty demands those, HubSign is not the right tool.
 
+## Settings for contracts that matter
+
+| Setting | Effect |
+|---|---|
+| `HUBSIGN_REQUIRE_EMAIL_CODE=true` | Live signers whose sender chose no identity check must enter a code emailed to them. Signers embedded in the sender's own app are exempt: that app signed them in. Envelopes sent earlier keep their old check |
+| `HUBSIGN_ARCHIVE_S3_BUCKET` (+ `_ENDPOINT_URL`, `_REGION`, `_KEY_ID`, `_SECRET`) | Original, signed PDF and `evidence.json` of every completed live envelope go to a second, outside bucket. HubSign does not lock them: **turn on Object Lock with a default retention on the bucket** |
+| `attach_pdf` on an envelope | Every party is also emailed the sealed PDF on completion, so each holds the same file from day one |
+
+**Audit log chain.** Each event carries a SHA-256 over itself and the event before it. The certificate prints the hash
+reached just before completion, so the sealed, timestamped PDF fixes the log as it stood. `GET
+/v1/envelopes/{id}/evidence` returns the log, the hashes and whether the chain still holds. Someone with full database
+access could rebuild a whole chain, but it would no longer match the fingerprint in the PDFs the parties already hold.
+
 ## Evidence to keep
 
 Keep the signed PDF (it contains the certificate), the envelope's events from `GET /v1/envelopes/{id}/events`, and your

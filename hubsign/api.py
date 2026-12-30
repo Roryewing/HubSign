@@ -733,6 +733,12 @@ def create_app(
         svc.env(eid, c.org, c.mode)
         return {"events": svc.events(eid)}
 
+    @app.get("/v1/envelopes/{eid}/evidence", tags=["envelopes"])
+    def envelope_evidence(eid: str, c: Ctx = Depends(ctx)):
+        """The full record for a dispute: hashes, identity checks, the audit log and whether its hash chain is intact."""
+        svc.env(eid, c.org, c.mode)
+        return svc.evidence(eid)
+
     @app.get("/v1/envelopes/{eid}/document", tags=["envelopes"])
     def original_document(eid: str, c: Ctx = Depends(ctx)):
         e = svc.env(eid, c.org, c.mode)
@@ -1070,8 +1076,11 @@ def create_app(
         try:
             db.q("SELECT 1 AS ok")
             storage.ping()
+            late = svc.archive_overdue()
         except Exception as e:
             raise HTTPException(503, f"not ready: {type(e).__name__}") from e
+        if late:
+            raise HTTPException(503, f"{late} signed envelopes are not in the archive after a day")
         return {"ok": True}
 
     @app.get("/", include_in_schema=False)

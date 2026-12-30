@@ -55,21 +55,24 @@ class DbStorage:
 
 
 class S3Storage:
-    def __init__(self, s: Settings):
+    def __init__(self, bucket: str, prefix: str = "", endpoint: str = "", region: str = "", key_id="", secret=""):
         import boto3
 
-        self.bucket, self.prefix = s.s3_bucket, s.s3_prefix.strip("/")
-        self.c = boto3.client("s3", endpoint_url=s.s3_endpoint_url or None, region_name=s.s3_region or None)
+        self.bucket, self.prefix = bucket, prefix.strip("/")
+        self.c = boto3.client(
+            "s3", endpoint_url=endpoint or None, region_name=region or None,
+            aws_access_key_id=key_id or None, aws_secret_access_key=secret or None,
+        )  # fmt: skip
 
     def _k(self, key: str) -> str:
         return f"{self.prefix}/{key}" if self.prefix else key
 
-    def put(self, key: str, data: bytes) -> None:
+    def put(self, key: str, data: bytes, content_type: str = "application/pdf") -> None:
         self.c.put_object(
             Bucket=self.bucket,
             Key=self._k(key),
             Body=data,
-            ContentType="application/pdf",
+            ContentType=content_type,
             ServerSideEncryption="AES256",
         )
 
@@ -88,7 +91,15 @@ class S3Storage:
 
 def make_storage(s: Settings, db=None):
     if s.s3_bucket:
-        return S3Storage(s)
+        return S3Storage(s.s3_bucket, s.s3_prefix, s.s3_endpoint_url, s.s3_region)
     if s.documents_in_database and db is not None:
         return DbStorage(db)
     return LocalStorage(s.data_dir / "docs")
+
+
+def make_archive(s: Settings) -> S3Storage | None:
+    if not s.archive_s3_bucket:
+        return None
+    return S3Storage(
+        s.archive_s3_bucket, "", s.archive_s3_endpoint_url, s.archive_s3_region, s.archive_s3_key_id, s.archive_s3_secret
+    )  # fmt: skip
