@@ -339,11 +339,16 @@ class Service:
                 )
         return out
 
+    def internal(self, email: str) -> bool:
+        """One of the sender's own people. The consent and identity steps protect the sender against the other side."""
+        d = self.s.internal_domain.strip().lower().lstrip("@")
+        return bool(d) and email.lower().endswith("@" + d)
+
     def _auth_for(self, r: dict, mode: str) -> dict | None:
         """The check the sender asked for, or the server's minimum. Embedded signers are signed in to the sender's app."""
         auth = r.get("authentication") or {}
         if auth.get("method", "none") == "none" and self.s.require_email_code and mode == "live":
-            if r["role"] == "signer" and not r.get("embedded"):
+            if r["role"] == "signer" and not r.get("embedded") and not self.internal(r["email"]):
                 return {"method": "email"}
         return auth
 
@@ -690,6 +695,7 @@ class Service:
             "sender": self.org_name(e["org_id"]),
             "sandbox": e["mode"] == "test",
             "recipient": {"name": r["name"], "email": r["email"], "role": r["role"]},
+            "internal": self.internal(r["email"]),
         }
         if (
             r["auth_method"] != "none"
@@ -801,7 +807,8 @@ class Service:
         ):
             raise Error(409, "already signed")
         r["status"] = "signed"
-        self._event(e["id"], "consent", r["email"], ip, ua, "agreed to use electronic records and signatures")
+        if not self.internal(r["email"]):  # the sender's own signer is not shown the consent page, so none is recorded
+            self._event(e["id"], "consent", r["email"], ip, ua, "agreed to use electronic records and signatures")
         self._event(e["id"], "signed", r["email"], ip, ua, f"document SHA-256 {e['doc_sha256']}")
         self._emit(e["id"], "recipient.signed", r)
         self._advance(e["id"])
@@ -831,10 +838,14 @@ class Service:
         if email.lower() == r["email"].lower():
             raise Error(422, "pick someone else")
         new = secrets.token_urlsafe(32)
+        # handed on by one of the sender's own people, who had no code, to someone who needs one
+        method = r["auth_method"]
+        if method == "none":
+            method = (self._auth_for({"role": r["role"], "email": email}, e["mode"]) or {}).get("method", "none")
         if not self.db.x(
-            "UPDATE recipients SET name=?, email=?, token=?, status='sent', session_hash=NULL, session_expires=NULL, verified_at=NULL "
+            "UPDATE recipients SET name=?, email=?, auth_method=?, token=?, status='sent', session_hash=NULL, session_expires=NULL, verified_at=NULL "
             "WHERE id=? AND token=? AND status IN ('sent','viewed')",
-            (name, email.lower(), new, r["id"], token),
+            (name, email.lower(), method, new, r["id"], token),
         ):
             raise Error(409, "already changed")
         self._event(e["id"], "reassigned", r["email"], ip, ua, f"to {email.lower()}")
