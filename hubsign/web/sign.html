@@ -71,6 +71,7 @@ const MESSAGES={
   signed:["✓","You're all set","Thank you for signing. Other people still need to sign, and you will get a copy when the document is complete."],
   declined:["✕","This document was declined","Nobody can sign it now. Contact the sender if this was a mistake."],
   voided:["✕","This document was cancelled","The sender cancelled it. Contact them if you think this is wrong."],
+  expired:["⏳","This document has expired","It can no longer be signed. Contact the sender for an up-to-date copy."],
   completed:["✓","You're all set","Everyone has signed. Download your signed copy with its certificate of completion."],
   reassigned:["✓","Passed on","We emailed the link to the person you chose. It no longer works for you."]
 };
@@ -114,7 +115,7 @@ function verifyView(){
 
 /* ---------- signing ---------- */
 async function sign(){
-  $("#hright").innerHTML=`<span style="display:flex;gap:10px;align-items:center"><span id="left" class="muted" style="color:#c7d0e0;font-size:13px"></span><span class="menuwrap"><button class="oa" id="oa">Other actions ▾</button><div class="menu" id="oam" hidden><button id="mchg">Change signature style</button><button id="mdl">Download original PDF</button>${S.info.allow_reassign?`<button id="mre">Assign to someone else</button>`:""}<button id="mdec">Decline to sign</button></div></span><button class="fin" id="fin" disabled>FINISH</button></span>`;
+  $("#hright").innerHTML=`<span style="display:flex;gap:10px;align-items:center"><span id="left" class="muted" style="color:#c7d0e0;font-size:13px"></span><span class="menuwrap"><button class="oa" id="oa">Other actions ▾</button><div class="menu" id="oam" hidden><button id="mchg">Change signature style</button><button id="mdl">Download PDF</button>${S.info.allow_reassign?`<button id="mre">Assign to someone else</button>`:""}<button id="mdec">Decline to sign</button></div></span><button class="fin" id="fin" disabled>FINISH</button></span>`;
   $("#msg").textContent="Please review and act on these documents";
   $("#root").innerHTML=`<div class="pdfwrap" id="pdf"><div class="muted">Loading document…</div></div>`;
   $("#oa").onclick=e=>{e.stopPropagation();$("#oam").hidden=!$("#oam").hidden};document.onclick=()=>{const m=$("#oam");if(m)m.hidden=true};

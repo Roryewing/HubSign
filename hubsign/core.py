@@ -147,6 +147,7 @@ class Service:
             "message": e["message"],
             "sequential": bool(e["sequential"]),
             "metadata": json.loads(e["metadata"]),
+            "expires_on": e["expires_on"],
             "document": {"name": e["doc_name"], "sha256": e["doc_sha256"], "pages": e["pages"]},
             "documents": json.loads(e["parts"]),
             "allow_reassign": bool(e["allow_reassign"]),
@@ -198,7 +199,34 @@ class Service:
         for r in rows[n:]:
             ok = ok and r["prev_hash"] == prev and r["hash"] == _link(prev, [r[k] for k in LOGGED])
             prev = r["hash"]
-        return {"intact": ok, "events": len(rows), "unchained": n, "head": prev}
+        return {
+            "intact": ok, "events": len(rows), "unchained": n, "head": prev, "entries_intact": self._entries_ok(eid, rows),
+        }  # fmt: skip
+
+    ENTRIES = "entries SHA-256 "
+
+    def _entries(self, r: dict) -> str:
+        """Fingerprint of everything one signer signed: their name, email and every field with its value."""
+        f = self.db.q("SELECT id,type,label,value FROM fields WHERE recipient_id=? ORDER BY id", (r["id"],))
+        return _sha([r["id"], r["name"], r["email"], *([x[k] for k in ("id", "type", "label", "value")] for x in f)])
+
+    def _entries_ok(self, eid: str, rows: list[dict]) -> bool | None:
+        """Is what each signer entered still what the log fixed when they signed? None: signed before that was logged."""
+        logged = [
+            r["detail"].split(self.ENTRIES)[1][:64]
+            for r in rows
+            if r["type"] == "signed" and self.ENTRIES in r["detail"]
+        ]
+        if not logged:
+            return None
+        have = {self._entries(r) for r in self.recipients(eid) if r["status"] == "signed"}
+        return all(h in have for h in logged)
+
+    def _require_untouched(self, eid: str) -> None:
+        c = self.check_log(eid)
+        if not c["intact"] or c["entries_intact"] is False:
+            log.error("envelope %s: the audit log or a signer's entries changed after signing", eid)
+            raise Error(409, "this document's record changed after someone signed it, so it cannot be completed")
 
     def evidence(self, eid: str) -> dict:
         """Everything recorded about an envelope, for a lawyer or an outside archive. Holds no link, code or secret."""
@@ -354,7 +382,7 @@ class Service:
 
     # ---- create / send -------------------------------------------------------------------------------------------
     def create(self, org, user, mode, *, subject, message, documents, recipients, fields, sequential, metadata,
-               allow_reassign=False, reply_to=None, sender_name="", attach_pdf=False) -> str:  # fmt: skip
+               allow_reassign=False, reply_to=None, sender_name="", attach_pdf=False, expires_on=None) -> str:  # fmt: skip
         pdf, parts = self._load(documents)
         pages = sum(p["pages"] for p in parts)
         fields = self._place(pdf, parts, fields)
@@ -369,10 +397,10 @@ class Service:
         names = ", ".join(p["name"] for p in parts)
         self.db.x(
             "INSERT INTO envelopes(id,org_id,created_by,mode,subject,message,status,sequential,doc_name,doc_sha256,pages,metadata,"
-            "created_at,updated_at,parts,allow_reassign,reply_to,sender_name,attach_pdf) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            "created_at,updated_at,parts,allow_reassign,reply_to,sender_name,attach_pdf,expires_on) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (eid, org, user, mode, subject, message, "draft", int(sequential), names[:200], hashlib.sha256(pdf).hexdigest(), pages,
              json.dumps(metadata), t, t, json.dumps(parts), int(allow_reassign), json.dumps(reply_to) if reply_to else None, sender_name,
-             int(attach_pdf)),
+             int(attach_pdf), expires_on),
         )  # fmt: skip
         ids = []
         for i, (r, (method, secret, phone)) in enumerate(zip(recipients, auth, strict=True)):
@@ -455,6 +483,7 @@ class Service:
         ):
             return  # someone else is finalizing, or it is already done
         try:
+            self._require_untouched(eid)
             t = now()
             e = self.env(eid)
             e = {**e, "status": "completed", "completed_at": t}
@@ -508,6 +537,14 @@ class Service:
                 self._finalize(e["id"])
             except Exception:
                 pass
+        for e in self.db.q(
+            "SELECT * FROM envelopes WHERE status='sent' AND expires_on < ? AND NOT EXISTS (SELECT 1 FROM recipients r "
+            "WHERE r.envelope_id=envelopes.id AND r.status='signed') LIMIT 20", (signing_date(),)
+        ):  # fmt: skip
+            try:
+                self.void(e["id"], e["org_id"], e["mode"], f"Expired: nobody signed by {e['expires_on']}")
+            except Error:
+                pass  # voided or declined meanwhile
         self.archive_due()
 
     def archive_due(self) -> None:
@@ -666,13 +703,22 @@ class Service:
             raise Error(404, "link not found")
         return r, self.env(r["envelope_id"])
 
-    @staticmethod
-    def state(r: dict, e: dict) -> str:
+    def expired(self, e: dict) -> bool:
+        """Past its last day with nobody signed. Once the first signer accepted in time the others may still sign."""
+        return bool(e["expires_on"]) and e["expires_on"] < signing_date() and not any(
+            r["status"] == "signed" for r in self.recipients(e["id"])
+        )  # fmt: skip
+
+    def state(self, r: dict, e: dict) -> str:
         st = pub(e["status"])
+        if st == "voided" and self.expired(e):
+            return "expired"  # the sweep cancelled it; say why
         if st in ("voided", "declined", "completed"):
             return st
         if r["status"] == "signed":
             return "signed"
+        if self.expired(e):
+            return "expired"
         return "ready" if r["status"] in ACTIVE else "waiting"
 
     def require_session(self, r: dict, cookie: str | None) -> None:
@@ -771,6 +817,7 @@ class Service:
         self.require_session(r, cookie)
         if self.state(r, e) != "ready":
             raise Error(409, f"cannot sign: envelope is {self.state(r, e)}")
+        self._require_untouched(e["id"])
         mine = self.db.q("SELECT * FROM fields WHERE recipient_id=?", (r["id"],))
         clean: dict[str, str] = {}
         for f in mine:
@@ -799,17 +846,27 @@ class Service:
         for f in mine:
             if not f["locked"]:
                 self.db.x(
-                    "UPDATE fields SET value=? WHERE id=?", (clean.get(f["id"]), f["id"])
-                )  # cleared fields lose their default
+                    "UPDATE fields SET value=? WHERE id=? AND EXISTS (SELECT 1 FROM recipients r WHERE r.id=fields.recipient_id "
+                    "AND r.status IN ('sent','viewed'))",
+                    (clean.get(f["id"]), f["id"]),
+                )  # cleared fields lose their default; a late second submit cannot touch what was signed
         if not self.db.x(
-            "UPDATE recipients SET status='signed', signed_at=?, sign_ip=? WHERE id=? AND status IN ('sent','viewed')",
+            "UPDATE recipients SET status='signed', signed_at=?, sign_ip=? WHERE id=? AND status IN ('sent','viewed') "
+            "AND EXISTS (SELECT 1 FROM envelopes e WHERE e.id=recipients.envelope_id AND e.status='sent')",
             (now(), ip, r["id"]),
         ):
-            raise Error(409, "already signed")
+            raise Error(409, "already signed, or cancelled by the sender")
         r["status"] = "signed"
         if not self.internal(r["email"]):  # the sender's own signer is not shown the consent page, so none is recorded
             self._event(e["id"], "consent", r["email"], ip, ua, "agreed to use electronic records and signatures")
-        self._event(e["id"], "signed", r["email"], ip, ua, f"document SHA-256 {e['doc_sha256']}")
+        self._event(
+            e["id"],
+            "signed",
+            r["email"],
+            ip,
+            ua,
+            f"document SHA-256 {e['doc_sha256']}; {self.ENTRIES}{self._entries(r)}",
+        )
         self._emit(e["id"], "recipient.signed", r)
         self._advance(e["id"])
         return {"state": self.state(r, self.env(e["id"]))}
@@ -882,6 +939,27 @@ class Service:
         whole = self.file_bytes(eid, True)
         piece = pdfs.excerpt(whole, part["start"], part["pages"])
         return self.sealer.seal(piece, reason=f"Document {doc_id} of completed envelope {eid}"), part["name"]
+
+    def signer_pdf(self, e: dict) -> bytes:
+        """What a signer is shown: the document with everything earlier signers entered stamped on it, so the last one to
+        sign has seen all they are agreeing to. The original while nobody has signed."""
+        fields = self.db.q(
+            "SELECT f.* FROM fields f JOIN recipients r ON r.id=f.recipient_id WHERE f.envelope_id=? AND r.status='signed'",
+            (e["id"],),
+        )
+        original = self.file_bytes(e["id"], False)
+        return pdfs.finalize(original, fields, None, e["mode"] == "test", e["id"], e["subject"]) if fields else original
+
+    def give_link(self, eid: str, org: str, mode: str, email: str, by: str) -> str:
+        """Hand a signer's own link to somebody on the sender's side, and write in the audit log who got it."""
+        self.env(eid, org, mode)
+        r = next(
+            (x for x in self.recipients(eid) if x["email"].lower() == email.lower() and x["status"] in ACTIVE), None
+        )
+        if not r:
+            raise Error(409, "that person has no open signing link")
+        self._event(eid, "link_given", by, detail=f"the signing link of {r['email']} was given to {by}")
+        return f"{self.s.base_url.rstrip('/')}/sign/{r['token']}"
 
     def progress_pdf(self, eid: str, org: str, mode: str) -> bytes:
         """The document as signed so far: the sealed copy once completed, else the original with what has been filled

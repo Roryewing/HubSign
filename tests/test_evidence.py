@@ -1,10 +1,12 @@
+import io
 import json
 import threading
 
 import boto3
 from moto import mock_aws
+from pypdf import PdfReader
 
-from hubsign import mail
+from hubsign import core, mail
 
 from .test_flow import fill, token
 
@@ -143,3 +145,97 @@ def test_the_senders_own_signer_skips_the_code_and_consent(make_env, monkeypatch
     r = env.client.post(f"/sign-api/{t}/reassign", json={"name": "Out", "email": "out@x.example"})
     assert r.status_code == 200, r.text
     assert env.app.state.db.q(q, (e["id"],))[0]["auth_method"] == "email"
+
+
+def typed(env, **kw):
+    """Ann signs with a typed line, then it is Bob's turn. -> (envelope, Ann's token, Bob's token)"""
+    f = lambda r, t, y: {"recipient": r, "type": t, "page": 1, "x": 0.1, "y": y, "label": f"{t}{r}"}  # noqa: E731
+    e = env.envelope(fields=[f(0, "signature", 0.1), f(0, "text", 0.3), f(1, "signature", 0.5)], **kw).json()
+    t = token(e["recipients"][0]["signing_url"])
+    _, vals = fill(env, t)
+    vals = {k: "SPEC480V" if v == "Director" else v for k, v in vals.items()}
+    assert env.client.post(f"/sign-api/{t}/complete", json={"consent": True, "values": vals}).status_code == 200
+    d = env.client.get(f"/v1/envelopes/{e['id']}", headers=env.h).json()
+    return e, t, token(d["recipients"][1]["signing_url"])
+
+
+def text_of(pdf):
+    return "".join(p.extract_text() for p in PdfReader(io.BytesIO(pdf)).pages)
+
+
+def test_the_last_signer_is_shown_what_the_first_one_entered(env):
+    e, _, t2 = typed(env)
+    assert "SPEC480V" in text_of(env.client.get(f"/sign-api/{t2}/document").content)
+    fresh = env.envelope().json()
+    orig = env.client.get(f"/v1/envelopes/{fresh['id']}/document", headers=env.h).content
+    t = token(fresh["recipients"][0]["signing_url"])
+    assert env.client.get(f"/sign-api/{t}/document").content == orig  # nobody signed yet: the file as sent
+
+
+def test_an_entry_changed_after_signing_stops_the_document(env):
+    e, t1, t2 = typed(env)
+    db = env.app.state.db
+    assert evidence(env, e["id"])["log_check"]["entries_intact"] is True
+    assert db.x("UPDATE fields SET value='SPEC600V' WHERE value='SPEC480V'") == 1
+    assert evidence(env, e["id"])["log_check"]["entries_intact"] is False
+    _, vals = fill(env, t2)
+    post = lambda t, v: env.client.post(f"/sign-api/{t}/complete", json={"consent": True, "values": v})  # noqa: E731
+    assert post(t2, vals).status_code == 409
+    db.x("UPDATE fields SET value='SPEC480V' WHERE value='SPEC600V'")
+    assert post(t2, vals).json()["state"] == "completed"
+    x = evidence(env, e["id"])["log_check"]
+    assert x["intact"] and x["entries_intact"] is True
+
+
+def test_signed_before_entries_were_logged_still_completes(env):
+    e, _, t2 = typed(env)
+    db = env.app.state.db
+    db.x("UPDATE events SET detail='', hash=NULL, prev_hash=NULL WHERE envelope_id=?", (e["id"],))
+    assert evidence(env, e["id"])["log_check"]["entries_intact"] is None
+    _, vals = fill(env, t2)
+    r = env.client.post(f"/sign-api/{t2}/complete", json={"consent": True, "values": vals})
+    assert r.json()["state"] == "completed", r.text
+
+
+def test_expiry_closes_the_offer_but_not_one_accepted_in_time(env, monkeypatch):
+    e = env.envelope(expires_on="2030-01-31").json()
+    assert e["expires_on"] == "2030-01-31"
+    t = token(e["recipients"][0]["signing_url"])
+    late, _, t2 = typed(env, expires_on="2030-01-31")
+    today = lambda d: monkeypatch.setattr(core, "signing_date", lambda at=None: d)  # noqa: E731
+    today("2030-01-31")
+    info, vals = fill(env, t)
+    assert info["state"] == "ready"  # the last day still counts
+    today("2030-02-01")
+    assert env.client.get(f"/sign-api/{t}").json()["state"] == "expired"
+    r = env.client.post(f"/sign-api/{t}/complete", json={"consent": True, "values": vals})
+    assert r.status_code == 409 and "expired" in r.text
+    env.app.state.svc.maintenance()  # the sweep cancels it, so the sender's app hears of it
+    d = env.client.get(f"/v1/envelopes/{e['id']}", headers=env.h).json()
+    assert d["status"] == "voided" and env.client.get(f"/sign-api/{t}").json()["state"] == "expired"
+    _, v2 = fill(env, t2)
+    r = env.client.post(f"/sign-api/{t2}/complete", json={"consent": True, "values": v2})
+    assert r.json()["state"] == "completed"
+
+
+def test_giving_out_a_signers_link_is_logged(env):
+    e = env.envelope().json()
+    link = lambda who: env.client.post(  # noqa: E731
+        f"/v1/envelopes/{e['id']}/link", json={"email": who, "by": "Randal (randal@hjv.example)"}, headers=env.h
+    )
+    assert link("ANN@example.com").json()["signing_url"] == e["recipients"][0]["signing_url"]
+    assert link("bob@example.com").status_code == 409  # not his turn: no link to give
+    got = [v for v in evidence(env, e["id"])["events"] if v["type"] == "link_given"]
+    assert [v["actor"] for v in got] == ["Randal (randal@hjv.example)"] and "ann@example.com" in got[0]["detail"]
+
+
+def test_cancelled_while_the_signer_presses_finish(env, monkeypatch):
+    e = env.envelope().json()
+    t = token(e["recipients"][0]["signing_url"])
+    _, vals = fill(env, t)
+    svc = env.app.state.svc
+    real = svc.state
+    monkeypatch.setattr(svc, "state", lambda r, x: (real(r, x), svc.db.x("UPDATE envelopes SET status='voided' WHERE id=?", (e["id"],)))[0])  # fmt: skip
+    assert env.client.post(f"/sign-api/{t}/complete", json={"consent": True, "values": vals}).status_code == 409
+    d = env.client.get(f"/v1/envelopes/{e['id']}", headers=env.h).json()
+    assert d["status"] == "voided" and d["recipients"][0]["signed_at"] is None

@@ -76,6 +76,12 @@ reached just before completion, so the sealed, timestamped PDF fixes the log as 
 /v1/envelopes/{id}/evidence` returns the log, the hashes and whether the chain still holds. Someone with full database
 access could rebuild a whole chain, but it would no longer match the fingerprint in the PDFs the parties already hold.
 
+**What each person signed.** The `signed` event also carries a SHA-256 of that signer's name, email and every entry.
+It is recomputed before the next signature and before sealing: if an entry changed after its owner signed, the document
+cannot be completed (`log_check.entries_intact` in the evidence). A later signer is shown the earlier signers' entries.
+Handing out a signer's link through `POST /v1/envelopes/{id}/link` is logged with who got it. `GET /v1/envelopes/{id}`
+also returns open links and is not logged, so guard API keys. `expires_on` closes an offer nobody accepted in time.
+
 ## Evidence to keep
 
 Keep the signed PDF (it contains the certificate), the envelope's events from `GET /v1/envelopes/{id}/events`, and your

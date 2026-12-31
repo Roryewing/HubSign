@@ -120,18 +120,23 @@ class Env:
 
 @pytest.fixture
 def env(tmp_path):
-    return Env(tmp_path)
+    e = Env(tmp_path)
+    yield e
+    e.app.state.db.close()  # PostgreSQL runs out of connections otherwise
 
 
 @pytest.fixture
 def make_env(tmp_path):
-    n = 0
+    n, made = 0, []
 
     def make(**overrides):
         nonlocal n
         n += 1
         d = tmp_path / f"n{n}"
         d.mkdir()
-        return Env(d, **overrides)
+        made.append(Env(d, **overrides))
+        return made[-1]
 
-    return make
+    yield make
+    for e in made:
+        e.app.state.db.close()

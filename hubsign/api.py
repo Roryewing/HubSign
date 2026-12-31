@@ -12,7 +12,7 @@ import secrets
 import threading
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Literal
 from urllib.parse import quote
@@ -163,6 +163,10 @@ class EnvelopeIn(BaseModel):
         description="Attach the PDF to the signing email with an 'or print, sign and send it back' line. Only while "
         "nobody has signed yet, and only up to 10 MB",
     )
+    expires_on: date | None = Field(
+        default=None,
+        description="Last day (Eastern) the first signer can sign. Later signers may still finish after it",
+    )
     reply_to: ReplyTo | None = None
     sender_name: str = Field(
         default="", max_length=100, description="Shown in the email as who sent it; defaults to the organisation"
@@ -222,6 +226,11 @@ class BulkIn(BaseModel):
 
 class VoidIn(BaseModel):
     reason: str = Field(default="", max_length=300)
+
+
+class LinkIn(BaseModel):
+    email: str = Field(pattern=EMAIL, max_length=200, description="The signer whose link it is")
+    by: str = Field(default="", max_length=200, description="Who is given it; defaults to the caller")
 
 
 class KeyIn(BaseModel):
@@ -666,7 +675,7 @@ def create_app(
             c.org, c.user["id"], c.mode, subject=b.subject, message=b.message, documents=docs,
             recipients=[r.model_dump() for r in b.recipients], fields=sized(b.fields), sequential=b.sequential, metadata=b.metadata,
             allow_reassign=b.allow_reassign, reply_to={k: v for k, v in b.reply_to.model_dump().items() if v} if b.reply_to else None, sender_name=b.sender_name,
-            attach_pdf=b.attach_pdf,
+            attach_pdf=b.attach_pdf, expires_on=b.expires_on.isoformat() if b.expires_on else None,
         )  # fmt: skip
         if b.send:
             svc.send(eid, c.org, c.mode)
@@ -723,6 +732,11 @@ def create_app(
     def void_envelope(eid: str, b: VoidIn, c: Ctx = Depends(need("sender"))):
         svc.void(eid, c.org, c.mode, b.reason)
         return svc.detail(eid, c.org, c.mode)
+
+    @app.post("/v1/envelopes/{eid}/link", tags=["envelopes"])
+    def give_link(eid: str, b: LinkIn, c: Ctx = Depends(need("sender"))):
+        """A signer's link for somebody other than the signer. The audit log names who was given it."""
+        return {"signing_url": svc.give_link(eid, c.org, c.mode, b.email, b.by.strip() or c.user["email"])}
 
     @app.delete("/v1/envelopes/{eid}", status_code=204, tags=["envelopes"])
     def delete_envelope(eid: str, c: Ctx = Depends(need("sender"))):
@@ -995,7 +1009,7 @@ def create_app(
     def sign_doc(token: str, request: Request):
         r, e = svc.by_token(token)
         svc.require_session(r, sig_cookie(request))
-        return pdf_response(svc.file_bytes(e["id"], False), e["doc_name"], inline=True)
+        return pdf_response(svc.signer_pdf(e), e["doc_name"], inline=True)
 
     @app.get("/sign-api/{token}/signed", tags=["signing"])
     def sign_signed(token: str, request: Request):

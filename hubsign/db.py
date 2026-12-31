@@ -95,6 +95,7 @@ class Database:
         for stmt in (
             "ALTER TABLE envelopes ADD COLUMN attach_pdf INTEGER NOT NULL DEFAULT 0",
             "ALTER TABLE envelopes ADD COLUMN archived_at TEXT",
+            "ALTER TABLE envelopes ADD COLUMN expires_on TEXT",
             "ALTER TABLE events ADD COLUMN prev_hash TEXT",
             "ALTER TABLE events ADD COLUMN hash TEXT",
         ):
