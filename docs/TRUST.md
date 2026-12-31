@@ -67,6 +67,7 @@ Where a law or counterparty demands those, HubSign is not the right tool.
 | Setting | Effect |
 |---|---|
 | `HUBSIGN_REQUIRE_EMAIL_CODE=true` | Live signers whose sender chose no identity check must enter a code emailed to them. Signers embedded in the sender's own app are exempt: that app signed them in. Envelopes sent earlier keep their old check |
+| `HUBSIGN_INTERNAL_DOMAIN=example.com` | Signers at the sender's own domain go straight to the document: no code and no consent page, and the log records none |
 | `HUBSIGN_ARCHIVE_S3_BUCKET` (+ `_ENDPOINT_URL`, `_REGION`, `_KEY_ID`, `_SECRET`) | Original, signed PDF and `evidence.json` of every completed live envelope go to a second, outside bucket. HubSign does not lock them: **turn on Object Lock with a default retention on the bucket** |
 | `attach_pdf` on an envelope | Every party is also emailed the sealed PDF on completion, so each holds the same file from day one |
 

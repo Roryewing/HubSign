@@ -42,6 +42,8 @@ class Settings(BaseSettings):
     rate_auth_per_min: int = 30
     rate_public_per_min: int = 20
     # signer identity
+    # the sender's own email domain, e.g. example.com: its signers skip the consent page and the code
+    internal_domain: str = ""
     require_email_code: bool = False  # live signers whose sender chose no check must enter a code emailed to them
     twilio_sid: str = ""
     twilio_token: str = ""

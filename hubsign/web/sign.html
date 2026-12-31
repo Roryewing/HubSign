@@ -87,6 +87,7 @@ async function start(){
   if(S.info.sandbox)$("#ribbon").innerHTML=`<div class="ribbon">Sandbox: this is a test document and is not legally binding.</div>`;
   if(S.info.state==="verify")return verifyView();
   if(S.info.state!=="ready")return endState(S.info.state);
+  if(S.info.internal)return sign();
   $("#root").innerHTML=`<div class="card" style="max-width:600px;margin:6vh auto"><h1>Please review and act on these documents</h1><p class="muted">${esc(S.info.recipient.name)}, ${S.info.sender?`${esc(S.info.sender)} has`:"you have"} asked you to review and sign <b>${esc(S.info.subject)}</b>.</p>${S.info.message?`<p style="white-space:pre-wrap;background:var(--mute-bg);padding:12px;border-radius:8px">${esc(S.info.message)}</p>`:""}
   <label class="chk"><input type="checkbox" id="consent"><span>I agree to use electronic records and signatures.</span></label>
   <details><summary>Electronic record and signature disclosure</summary><p>You may sign electronically instead of on paper. You can ask the sender for a paper copy, withdraw your consent before signing, or decline to sign. Your signature, the time, and your IP address are recorded in the certificate of completion. To read the document you need a current web browser and a PDF-capable device.</p></details>
@@ -107,6 +108,7 @@ function verifyView(){
   const msg=(t,bad)=>{sent().innerHTML=`<div class="${bad?"err":"muted"}" style="margin-top:10px">${esc(t)}</div>`};
   if(!code)$("#send").onclick=async()=>{$("#send").disabled=true;try{await call("/auth/send",{});msg("Code sent. It is valid for 10 minutes.");$("#code").disabled=false;$("#vgo").disabled=false;$("#code").focus()}catch(e){msg(e.message,true)}setTimeout(()=>{const b=$("#send");if(b){b.disabled=false;b.textContent="SEND A NEW CODE"}},15000)};
   const go=async()=>{$("#vgo").disabled=true;try{await call("/auth/verify",{code:$("#code").value});start()}catch(e){msg(e.message,true);$("#vgo").disabled=false}};
+  if(!code)$("#code").oninput=e=>{if(/^\d{6}$/.test(e.target.value.trim())&&!$("#vgo").disabled)go()};
   $("#vgo").onclick=go;$("#code").onkeydown=e=>{if(e.key==="Enter")go()};
 }
 

@@ -122,3 +122,24 @@ def test_completed_live_envelopes_reach_the_archive(make_env, monkeypatch):
         get = lambda k: c.get_object(Bucket="arch", Key=f"{e['id']}/{k}")["Body"].read()  # noqa: E731
         assert get("signed.pdf") == env.client.get(f"/v1/envelopes/{e['id']}/signed", headers=env.h).content
         assert json.loads(get("evidence.json"))["log_check"]["intact"]
+
+
+def test_the_senders_own_signer_skips_the_code_and_consent(make_env, monkeypatch):
+    env, _ = live_env(make_env, monkeypatch, require_email_code=True, internal_domain="hjv.example")
+    who = lambda *m: [{"name": f"P{i}", "email": x, "routing_order": i + 1} for i, x in enumerate(m)]  # noqa: E731
+    e = env.envelope(recipients=who("dan@HJV.example", "eve@nothjv.example"), allow_reassign=True).json()
+    q = "SELECT * FROM recipients WHERE envelope_id=? ORDER BY idx"
+    dan, eve = env.app.state.db.q(q, (e["id"],))
+    assert (dan["auth_method"], eve["auth_method"]) == ("none", "email")
+    info, vals = fill(env, dan["token"])
+    assert info["state"] == "ready" and info["internal"]
+    r = env.client.post(f"/sign-api/{dan['token']}/complete", json={"consent": True, "values": vals})
+    assert r.status_code == 200, r.text
+    kinds = [v["type"] for v in evidence(env, e["id"])["events"]]
+    assert "signed" in kinds and "consent" not in kinds
+    # handing it to an outsider brings the code back
+    e = env.envelope(recipients=who("dan@hjv.example", "bob@x.example"), allow_reassign=True).json()
+    t = env.app.state.db.q(q, (e["id"],))[0]["token"]
+    r = env.client.post(f"/sign-api/{t}/reassign", json={"name": "Out", "email": "out@x.example"})
+    assert r.status_code == 200, r.text
+    assert env.app.state.db.q(q, (e["id"],))[0]["auth_method"] == "email"
