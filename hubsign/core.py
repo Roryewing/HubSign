@@ -11,6 +11,7 @@ import json
 import logging
 import secrets
 from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from . import mail, pdfs
 from .config import Settings
@@ -40,6 +41,11 @@ class Error(Exception):
     def __init__(self, status: int, msg: str):
         super().__init__(msg)
         self.status, self.msg = status, msg
+
+
+def signing_date(at: datetime | None = None) -> str:
+    """The date printed on a signature: Eastern time, HJV's own (UTC is already tomorrow in the evening)."""
+    return (at or datetime.now(UTC)).astimezone(ZoneInfo("America/New_York")).date().isoformat()
 
 
 def now() -> str:
@@ -768,7 +774,7 @@ class Service:
                 values[f["id"]] if f["id"] in values else f["value"]
             )  # an editable prefill stands unless they changed it
             if f["type"] == "date":
-                v = datetime.now(UTC).date().isoformat()  # never trust a client-supplied signing date
+                v = signing_date()  # never trust a client-supplied signing date
             elif f["type"] in ("name", "email"):
                 v = r[f["type"]]  # taken from the recipient record, not the client
             elif f["type"] in ("signature", "initials"):

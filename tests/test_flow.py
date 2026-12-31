@@ -357,3 +357,13 @@ def test_sdk_templates_bulk_and_verify(env):
     sealed = env.client.get(f"/v1/envelopes/{one['id']}/signed")  # not completed yet: no sealed copy
     assert sealed.status_code in (401, 404)
     assert hs.verify(make_pdf(1))["signed"] is False
+
+
+def test_signing_date_is_eastern():
+    from datetime import UTC, datetime
+
+    from hubsign.core import signing_date
+
+    assert signing_date(datetime(2026, 12, 31, 0, 30, tzinfo=UTC)) == "2026-12-30"  # 7:30 pm EST
+    assert signing_date(datetime(2026, 7, 1, 3, 30, tzinfo=UTC)) == "2026-06-30"  # 11:30 pm EDT
+    assert signing_date(datetime(2026, 7, 1, 4, 30, tzinfo=UTC)) == "2026-07-01"
