@@ -27,6 +27,13 @@ class Settings(BaseSettings):
     s3_prefix: str = ""
     s3_endpoint_url: str = ""  # Cloudflare R2, MinIO, ...
     s3_region: str = ""
+    # evidence archive: a second bucket at an outside provider that gets a copy of every completed live envelope.
+    # Turn on Object Lock with a default retention on the bucket itself, so not even its owner can alter a copy.
+    archive_s3_bucket: str = ""
+    archive_s3_endpoint_url: str = ""
+    archive_s3_region: str = ""
+    archive_s3_key_id: str = ""
+    archive_s3_secret: str = ""
     # proxies: how many trusted reverse proxies sit in front (Render, nginx = 1). 0 = use the socket address.
     trust_proxy_hops: int = 0
     # rate limits (requests per minute); 0 disables
@@ -35,6 +42,7 @@ class Settings(BaseSettings):
     rate_auth_per_min: int = 30
     rate_public_per_min: int = 20
     # signer identity
+    require_email_code: bool = False  # live signers whose sender chose no check must enter a code emailed to them
     twilio_sid: str = ""
     twilio_token: str = ""
     twilio_from: str = ""

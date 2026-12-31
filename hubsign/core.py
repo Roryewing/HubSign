@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import secrets
 from datetime import UTC, datetime, timedelta
 
@@ -16,8 +17,10 @@ from .config import Settings
 from .db import Database
 from .identity import AuthError, Identity, mask_phone
 from .seal import Sealer
-from .storage import LocalStorage
+from .storage import LocalStorage, make_archive
 from .webhooks import Webhooks
+
+log = logging.getLogger("hubsign")
 
 FIELD_TYPES = {"signature", "initials", "date", "name", "email", "text", "checkbox"}
 DEFAULT_SIZE = {
@@ -47,6 +50,21 @@ def rid(prefix: str) -> str:
     return f"{prefix}_{secrets.token_hex(8)}"
 
 
+LOGGED = ("ts", "type", "actor", "ip", "ua", "detail")
+
+
+def _sha(x) -> str:
+    return hashlib.sha256(json.dumps(x, separators=(",", ":")).encode()).hexdigest()
+
+
+def _start(eid: str, unchained: list[dict]) -> str:
+    return _sha([eid, *([r[k] for k in LOGGED] for r in unchained)])
+
+
+def _link(prev: str, row) -> str:
+    return _sha([prev, *row])
+
+
 def pub(status: str) -> str:
     return "sent" if status == "finalizing" else status  # finalizing is an internal, transient state
 
@@ -63,6 +81,7 @@ class Service:
     ):
         self.s, self.db, self.hooks = settings, db, hooks
         self.storage = storage or LocalStorage(settings.data_dir / "docs")
+        self.archive = make_archive(settings)
         self.identity = identity or Identity(settings, db)
         self.sealer = sealer or Sealer(settings)
 
@@ -138,12 +157,65 @@ class Service:
         return self.db.q("SELECT ts,type,actor,ip,ua,detail FROM events WHERE envelope_id=? ORDER BY id", (eid,))
 
     def _event(self, eid: str, type_: str, actor: str, ip: str = "", ua: str = "", detail: str = "") -> None:
-        t = now()
-        self.db.x(
-            "INSERT INTO events(envelope_id,ts,type,actor,ip,ua,detail) VALUES(?,?,?,?,?,?,?)",
-            (eid, t, type_, actor, ip, ua[:200], detail),
-        )
+        """Append to the envelope's audit log. Each event's hash covers the one before it, so editing, removing or
+        reordering an earlier event breaks every hash after it."""
+        for _ in range(50):
+            t = now()
+            row = (t, type_, actor, ip, ua[:200], detail)
+            prev = self._head(eid)
+            if self.db.x(
+                "INSERT INTO events(envelope_id,ts,type,actor,ip,ua,detail,prev_hash,hash) VALUES(?,?,?,?,?,?,?,?,?) "
+                "ON CONFLICT DO NOTHING",
+                (eid, *row, prev, _link(prev, row)),
+            ):
+                break  # 0 rows: another request appended first, link to that one instead
+        else:
+            raise RuntimeError(f"could not append {type_} to the audit log of {eid}")
         self.db.x("UPDATE envelopes SET updated_at=? WHERE id=?", (t, eid))
+
+    def _log_rows(self, eid: str) -> list[dict]:
+        return self.db.q(
+            "SELECT ts,type,actor,ip,ua,detail,prev_hash,hash FROM events WHERE envelope_id=? ORDER BY id", (eid,)
+        )
+
+    def _head(self, eid: str) -> str:
+        last = self.db.one("SELECT hash FROM events WHERE envelope_id=? ORDER BY id DESC LIMIT 1", (eid,))
+        if last and last["hash"]:
+            return last["hash"]
+        return _start(eid, self._log_rows(eid) if last else [])
+
+    def check_log(self, eid: str) -> dict:
+        """Recompute the chain. `unchained` events predate it; the first link covers them as they stood then."""
+        rows = self._log_rows(eid)
+        n = next((i for i, r in enumerate(rows) if r["hash"]), len(rows))
+        prev, ok = _start(eid, rows[:n]), True
+        for r in rows[n:]:
+            ok = ok and r["prev_hash"] == prev and r["hash"] == _link(prev, [r[k] for k in LOGGED])
+            prev = r["hash"]
+        return {"intact": ok, "events": len(rows), "unchained": n, "head": prev}
+
+    def evidence(self, eid: str) -> dict:
+        """Everything recorded about an envelope, for a lawyer or an outside archive. Holds no link, code or secret."""
+        e = self.env(eid)
+        return {
+            "envelope": {
+                k: e[k]
+                for k in ("id", "mode", "subject", "status", "doc_name", "pages", "doc_sha256", "final_sha256",
+                          "created_at", "sent_at", "completed_at")
+            },
+            "sender": self.org_name(e["org_id"]),
+            "recipients": [
+                {
+                    k: r[k]
+                    for k in ("name", "email", "phone", "role", "routing_order", "status", "auth_method", "verified_at",
+                              "signed_at", "sign_ip")
+                }
+                for r in self.recipients(eid)
+            ],
+            "events": self._log_rows(eid),
+            "log_check": self.check_log(eid),
+            "exported_at": now(),
+        }  # fmt: skip
 
     def _emit(self, eid: str, event: str, recipient: dict | None = None) -> None:
         e = self.env(eid)
@@ -261,6 +333,14 @@ class Service:
                 )
         return out
 
+    def _auth_for(self, r: dict, mode: str) -> dict | None:
+        """The check the sender asked for, or the server's minimum. Embedded signers are signed in to the sender's app."""
+        auth = r.get("authentication") or {}
+        if auth.get("method", "none") == "none" and self.s.require_email_code and mode == "live":
+            if r["role"] == "signer" and not r.get("embedded"):
+                return {"method": "email"}
+        return auth
+
     # ---- create / send -------------------------------------------------------------------------------------------
     def create(self, org, user, mode, *, subject, message, documents, recipients, fields, sequential, metadata,
                allow_reassign=False, reply_to=None, sender_name="", attach_pdf=False) -> str:  # fmt: skip
@@ -269,7 +349,7 @@ class Service:
         fields = self._place(pdf, parts, fields)
         self._check(pages, recipients, fields)
         try:
-            auth = [self.identity.prepare(r.get("authentication"), mode) for r in recipients]
+            auth = [self.identity.prepare(self._auth_for(r, mode), mode) for r in recipients]
         except AuthError as e:
             raise Error(e.status, e.msg) from e
         eid = rid("env")
@@ -370,8 +450,9 @@ class Service:
             recs = self.recipients(eid)
             events = [*self.events(eid), {"ts": t, "type": "completed", "actor": "system", "ip": "", "detail": ""}]
             cert = pdfs.certificate(
-                e, recs, events, org_name=self.org_name(e["org_id"]), verify_url=self.s.base_url.rstrip("/") + "/verify"
-            )
+                e, recs, events, org_name=self.org_name(e["org_id"]), verify_url=self.s.base_url.rstrip("/") + "/verify",
+                log_head=self._head(eid),
+            )  # fmt: skip
             fields = self.db.q("SELECT * FROM fields WHERE envelope_id=?", (eid,))
             original = self.storage.get(f"{eid}.pdf")
             final = pdfs.finalize(original, fields, cert, e["mode"] == "test", eid, e["subject"])
@@ -388,14 +469,19 @@ class Service:
         )
         self._event(eid, "completed", "system")
         self._emit(eid, "envelope.completed")
+        # everyone holds the same sealed file from the day it was signed (only envelopes sent with their PDF attached:
+        # a credit application's bank details stay behind the link)
+        attach = bool(e["attach_pdf"]) and len(sealed) <= self.MAX_ATTACH
         for r in recs:
             self._mail(
                 r,
                 e,
                 f"Completed: {e['subject']}",
-                "All parties have signed. Your copy is ready to download.",
+                "All parties have signed. "
+                + ("The signed copy is attached; please keep it." if attach else "Your copy is ready to download."),
                 "View the signed document",
                 f"Completed: {e['subject']}",
+                attachments=[{"filename": f"Signed {eid}.pdf", "content": sealed}] if attach else None,
             )
 
     def maintenance(self) -> None:
@@ -411,6 +497,35 @@ class Service:
                 self._finalize(e["id"])
             except Exception:
                 pass
+        self.archive_due()
+
+    def archive_due(self) -> None:
+        """Copy completed live envelopes to the outside archive; one that fails is tried again on the next sweep."""
+        if not self.archive:
+            return
+        for r in self.db.q(
+            "SELECT id FROM envelopes WHERE status='completed' AND mode='live' AND archived_at IS NULL "
+            "AND final_sha256 IS NOT NULL ORDER BY completed_at LIMIT 10"
+        ):
+            eid = r["id"]
+            try:
+                self.archive.put(f"{eid}/original.pdf", self.file_bytes(eid, False))
+                self.archive.put(f"{eid}/signed.pdf", self.file_bytes(eid, True))
+                self.archive.put(
+                    f"{eid}/evidence.json", json.dumps(self.evidence(eid), indent=1).encode(), "application/json"
+                )
+                self.db.x("UPDATE envelopes SET archived_at=? WHERE id=?", (now(), eid))
+            except Exception:
+                log.exception("could not archive %s", eid)
+
+    def archive_overdue(self) -> int:
+        if not self.archive:
+            return 0
+        day = (datetime.now(UTC) - timedelta(days=1)).isoformat(timespec="microseconds")
+        return self.db.one(
+            "SELECT count(*) AS n FROM envelopes WHERE status='completed' AND mode='live' AND archived_at IS NULL "
+            "AND completed_at < ?", (day,)
+        )["n"]  # fmt: skip
 
     # ---- templates -----------------------------------------------------------------------------------------------
     def create_template(
@@ -681,7 +796,7 @@ class Service:
             raise Error(409, "already signed")
         r["status"] = "signed"
         self._event(e["id"], "consent", r["email"], ip, ua, "agreed to use electronic records and signatures")
-        self._event(e["id"], "signed", r["email"], ip, ua)
+        self._event(e["id"], "signed", r["email"], ip, ua, f"document SHA-256 {e['doc_sha256']}")
         self._emit(e["id"], "recipient.signed", r)
         self._advance(e["id"])
         return {"state": self.state(r, self.env(e["id"]))}
@@ -790,10 +905,11 @@ class Service:
             f"Prefer paper? Print the attached PDF, sign it and email it back to {back}.",
         )
 
-    def _mail(self, r: dict, e: dict, subject: str, body: str, button: str, headline: str, paper: bool = False) -> None:
+    def _mail(self, r: dict, e: dict, subject: str, body: str, button: str, headline: str, paper: bool = False,
+              attachments: list[dict] | None = None) -> None:  # fmt: skip
         if r.get("embedded"):
             return  # they sign inside the sender's own app and are never emailed
-        attachments, alt = self._paper(e) if paper else ([], "")
+        attachments, alt = self._paper(e) if paper else (attachments or [], "")
         link = f"{self.s.base_url.rstrip('/')}/sign/{r['token']}"
         sender = e.get("sender_name") or self.org_name(e["org_id"]) or "Someone"
         reply = json.loads(e["reply_to"]) if e.get("reply_to") else None
