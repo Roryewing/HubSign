@@ -141,7 +141,7 @@ function fieldClick(f){
     else adoptModal(()=>{S.vals[f.id]=S.adopted[f.type];S.started=true;update()});
   }else if(f.type==="checkbox"){S.vals[f.id]=!S.vals[f.id];S.started=true;update()}
 }
-const fixedText=f=>f.type==="date"?new Date().toISOString().slice(0,10):f.type==="name"?S.info.recipient.name:S.info.recipient.email;
+const fixedText=f=>f.type==="date"?new Date().toLocaleDateString("en-CA",{timeZone:"America/New_York"}):f.type==="name"?S.info.recipient.name:S.info.recipient.email;
 const isFixed=f=>FIXED.includes(f.type)||f.locked;
 const isFilled=f=>isFixed(f)||(S.vals[f.id]&&String(S.vals[f.id]).trim());
 function update(){

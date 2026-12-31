@@ -715,6 +715,7 @@ dependencies = [
     { name = "pyhanko" },
     { name = "pypdf" },
     { name = "reportlab" },
+    { name = "tzdata" },
     { name = "uvicorn" },
 ]
 
@@ -737,6 +738,7 @@ requires-dist = [
     { name = "pyhanko", specifier = ">=0.25" },
     { name = "pypdf", specifier = ">=5.0" },
     { name = "reportlab", specifier = ">=4.2" },
+    { name = "tzdata", specifier = ">=2024.1" },
     { name = "uvicorn", specifier = ">=0.30" },
 ]
 
