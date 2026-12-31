@@ -63,8 +63,8 @@ def test_sequential_signing_to_completed_pdf(env):
     pdf = env.client.get(f"/v1/envelopes/{e['id']}/signed", headers=env.h).content
     assert hashlib.sha256(pdf).hexdigest() == d["final_sha256"]
     r = PdfReader(io.BytesIO(pdf))
-    assert len(r.pages) > 2 and "Certificate of Completion" in r.pages[-1].extract_text()
-    assert "SANDBOX" in r.pages[-1].extract_text()
+    cert = "".join(p.extract_text() for p in r.pages[2:])  # after the 2-page document
+    assert "Certificate of Completion" in cert and "SANDBOX" in cert
     assert (
         "Director" in r.pages[1].extract_text() and "SANDBOX" in r.pages[0].extract_text()
     )  # stamped text + watermark  # test mode is marked on the certificate
